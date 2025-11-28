@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudyFlow - Capitals & Quiz</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Use Inter font for a modern look -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0fdf4; /* Lime-50 background */
+            padding-bottom: 80px; /* Space for the fixed bottom navigation */
+        }
+        /* Custom Flashcard CSS (Lime green version) */
+        .flashcard-container {
+            perspective: 1000px;
+        }
+        .flashcard {
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            height: 300px; /* Fixed height for consistency */
+        }
+        .flashcard.flipped {
+            transform: rotateY(180deg);
+        }
+        .flashcard-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            text-align: center;
+            border-radius: 0.75rem;
+        }
+        .flashcard-back {
+            transform: rotateY(180deg);
+            border-color: #84cc16; /* Lime-500 border */
+        }
+        /* Style for the chat area */
+        #chat-log {
+            height: 60vh; /* Viewport height for chat scrolling */
+            overflow-y: auto;
+            border: 1px solid #dcdde1;
+            padding: 1rem;
+            background-color: #ffffff;
+        }
+        .chat-message {
+            margin-bottom: 1rem;
+            padding: 0.75rem;
+            border-radius: 12px;
+            max-width: 85%;
+        }
+        .user-message {
+            background-color: #ecfccb; /* Lime-100 */
+            align-self: flex-end;
+            margin-left: auto;
+        }
+        .ai-message {
+            background-color: #f0f0f0;
+            align-self: flex-start;
+            margin-right: auto;
+        }
+    </style>
+    <!-- Phosphor Icons for tab navigation -->
+    <script src="https://unpkg.com/@phosphor-icons/web@2.1.1/dist/p-icons.js"></script>
+</head>
+<body class="p-4 md:p-8 min-h-screen">
+
+    <div id="app" class="max-w-3xl mx-auto bg-white rounded-xl shadow-2xl p-6 md:p-10 mb-20">
+
+        <!-- Updated Name -->
+        <h1 class="text-3xl font-bold text-center mb-6 text-lime-700">StudyFlow</h1>
+
+        <!-- User ID Display (MANDATORY for multi-user apps) -->
+        <div id="user-id-display" class="text-sm text-center text-gray-500 mb-4 p-2 bg-gray-50 rounded-lg">
+            Loading user...
+        </div>
+
+        <!-- Message Box (Instead of alert()) -->
+        <div id="message-box" class="hidden p-4 mb-4 text-sm rounded-lg" role="alert"></div>
+
+        <!-- --- View Containers --- -->
+
+        <!-- 1. Flashcard View -->
+        <div id="view-flashcards" class="view-content hidden">
+            <h2 class="text-2xl font-semibold mb-6 text-center text-lime-600">Capitals Flashcards</h2>
+            
+            <div class="flashcard-container w-full mb-8">
+                <div id="card" class="flashcard bg-lime-50 rounded-xl cursor-pointer">
+                    <!-- Card Front (Country) -->
+                    <div id="card-front" class="flashcard-face bg-lime-600 text-white">
+                        <p class="text-4xl font-extrabold" id="card-front-text">Country Name</p>
+                    </div>
+                    <!-- Card Back (Capital) -->
+                    <div id="card-back" class="flashcard-face flashcard-back bg-white text-lime-600 border-4 border-lime-600">
+                        <p class="text-3xl font-bold" id="card-back-text">Capital Name</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card Navigation -->
+            <div class="flex justify-between space-x-4">
+                <button id="prev-btn" class="w-full py-3 bg-gray-300 text-gray-800 rounded-lg font-bold hover:bg-gray-400 transition duration-150 shadow-md">
+                    Previous
+                </button>
+                <button id="next-btn" class="w-full py-3 bg-lime-600 text-white rounded-lg font-bold hover:bg-lime-700 transition duration-150 shadow-md">
+                    Next
+                </button>
+            </div>
+            <p class="text-center text-sm text-gray-500 mt-4" id="card-index">0 / 0</p>
+        </div>
+
+        <!-- 2. Quiz View -->
+        <div id="view-quiz" class="view-content hidden">
+            <h2 class="text-2xl font-semibold mb-6 text-center text-lime-600">Test Your Knowledge</h2>
+            
+            <!-- Quiz Progress/Score -->
+            <div class="flex justify-between items-center mb-6 p-3 bg-lime-50 rounded-lg shadow-inner">
+                <p class="text-lg font-medium text-gray-700">Question: <span id="quiz-progress" class="font-bold text-lime-700">1 / 10</span></p>
+                <p class="text-lg font-medium text-gray-700">Score: <span id="quiz-score" class="font-bold text-lime-700">0</span></p>
+            </div>
+
+            <!-- Quiz Question -->
+            <div id="quiz-question-container" class="mb-8">
+                <p class="text-xl font-medium mb-4 text-gray-800" id="quiz-question">
+                    What is the capital of [Country]?
+                </p>
+                
+                <!-- Answer Options -->
+                <div id="quiz-options" class="space-y-3">
+                    <!-- Options will be injected here -->
+                </div>
+
+                <button id="next-quiz-btn" class="mt-6 w-full py-3 bg-lime-600 text-white rounded-lg font-bold hover:bg-lime-700 transition duration-150 shadow-md hidden" onclick="nextQuizQuestion()">
+                    Next Question
+                </button>
+            </div>
+
+            <!-- Quiz Results & Score History -->
+            <div id="quiz-result-container" class="hidden text-center">
+                <h3 class="text-3xl font-bold mb-4 text-lime-700">Quiz Complete!</h3>
+                <p class="text-xl mb-6 text-gray-700">Your final score is: <span id="final-score" class="text-4xl font-extrabold text-lime-600">0/0</span></p>
+                <button class="py-3 px-6 bg-yellow-500 text-white rounded-lg font-bold hover:bg-yellow-600 transition duration-150 shadow-md" onclick="startQuiz()">
+                    Restart Quiz (New Questions)
+                </button>
+
+                <h4 class="text-xl font-semibold mt-10 mb-4 text-gray-800">Your Score History</h4>
+                <ul id="score-history" class="text-left space-y-2 bg-gray-50 p-4 rounded-lg border">
+                    <li class="text-gray-500">No scores saved yet.</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- 3. AI Chat View -->
+        <div id="view-chat" class="view-content hidden">
+            <h2 class="text-2xl font-semibold mb-6 text-center text-lime-600">AI Tutor Chat</h2>
+
+            <div id="chat-log" class="flex flex-col space-y-4 rounded-xl shadow-lg">
+                <div class="chat-message ai-message">
+                    Hello! I am your multilingual AI Tutor. Ask me anything about the world capitals, translation, or any other topic. I can even respond in **Kurdish**!
+                </div>
+            </div>
+
+            <form id="chat-form" class="mt-4 flex space-x-2">
+                <input type="text" id="chat-input" placeholder="Ask a question..." class="flex-grow p-3 border border-gray-300 rounded-lg focus:ring-lime-500 focus:border-lime-500 transition duration-150">
+                <button type="submit" id="send-btn" class="p-3 bg-lime-600 text-white rounded-lg hover:bg-lime-700 transition duration-150 shadow-md flex items-center justify-center">
+                    <ph-paper-plane-tilt-fill class="w-6 h-6"></ph-paper-plane-tilt-fill>
+                </button>
+            </form>
+            <p id="chat-status" class="mt-2 text-sm text-center text-gray-500 hidden">AI is typing...</p>
+        </div>
+        
+    </div>
+
+    <!-- --- Fixed Bottom Navigation --- -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 shadow-2xl z-10">
+        <div class="flex justify-around max-w-3xl mx-auto">
+            <button id="tab-flashcards" data-view="flashcards" class="tab-button flex flex-col items-center justify-center py-3 px-4 text-gray-500 transition duration-150 hover:text-lime-600 w-full">
+                <ph-cards-fill class="w-6 h-6"></ph-cards-fill>
+                <span class="text-xs mt-1">Cards</span>
+            </button>
+            <button id="tab-quiz" data-view="quiz" class="tab-button flex flex-col items-center justify-center py-3 px-4 text-gray-500 transition duration-150 hover:text-lime-600 w-full">
+                <ph-brain-fill class="w-6 h-6"></ph-brain-fill>
+                <span class="text-xs mt-1">Quiz</span>
+            </button>
+            <button id="tab-chat" data-view="chat" class="tab-button flex flex-col items-center justify-center py-3 px-4 text-gray-500 transition duration-150 hover:text-lime-600 w-full">
+                <ph-chat-circle-dots-fill class="w-6 h-6"></ph-chat-circle-dots-fill>
+                <span class="text-xs mt-1">AI Chat</span>
+            </button>
+        </div>
+    </nav>
+
+
+    <!-- --- FIREBASE MODULE (Authentication and Score Saving) --- -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection, query, serverTimestamp, limit, enableIndexedDbPersistence, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // IMPORTANT: Global variables provided by the Canvas environment
+        // NOTE: These variables (__app_id, __firebase_config, __initial_auth_token)
+        // are injected by the Canvas environment and will be undefined when deployed
+        // externally (like on GitHub Pages). You must replace them with your
+        // actual Firebase config if deploying outside of this environment for
+        // score saving to work.
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-flashcard-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { /* Mock config */ };
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        let db;
+        let auth;
+        let userId = null;
+        let scoresCollectionRef;
+
+        setLogLevel('debug'); // Enable Firestore logging
+
+        // Utility to show messages
+        const messageBox = document.getElementById('message-box');
+        function showMessage(text, type = 'info') {
+            messageBox.textContent = text;
+            messageBox.className = `p-4 mb-4 text-sm rounded-lg transition duration-300`;
+            switch (type) {
+                case 'success':
+                    messageBox.classList.add('bg-lime-100', 'text-lime-800');
+                    break;
+                case 'error':
+                    messageBox.classList.add('bg-red-100', 'text-red-800');
+                    break;
+                default:
+                    messageBox.classList.add('bg-blue-100', 'text-blue-800');
+            }
+            messageBox.classList.remove('hidden');
+            setTimeout(() => messageBox.classList.add('hidden'), 5000);
+        }
+
+        // 1. Initialize Firebase
+        try {
+            const app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+            enableIndexedDbPersistence(db).catch((err) => {
+                console.warn("Persistence not fully enabled:", err.code);
+            });
+        } catch (e) {
+            console.error("Firebase initialization failed:", e);
+            showMessage("Error initializing Firebase. Score saving will not work.", 'error');
+        }
+
+        // 2. Authentication and Score Listener
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                // User is signed in.
+                userId = user.uid;
+                document.getElementById('user-id-display').innerHTML = 
+                    `Authenticated User ID: <span class="font-mono text-xs break-all">${userId}</span>`;
+
+                // Set up the private collection reference
+                scoresCollectionRef = collection(db, `artifacts/${appId}/users/${userId}/quiz_scores`);
+                
+                // Start listening to scores once authenticated
+                subscribeToScores();
+            } else {
+                // User is signed out, initiate sign-in
+                try {
+                    if (initialAuthToken) {
+                        await signInWithCustomToken(auth, initialAuthToken);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                } catch (error) {
+                    console.error("Authentication failed:", error);
+                    showMessage(`Authentication failed: ${error.message}`, 'error');
+                    // Fallback UUID if auth completely fails
+                    userId = crypto.randomUUID();
+                    document.getElementById('user-id-display').innerHTML = 
+                        `Anonymous ID (No Auth): <span class="font-mono text-xs break-all">${userId}</span>`;
+                }
+            }
+        });
+
+        // 3. Score Data Management
+        function subscribeToScores() {
+            if (!scoresCollectionRef) return;
+
+            // Get the last 10 scores
+            const q = query(scoresCollectionRef, limit(10));
+
+            onSnapshot(q, (snapshot) => {
+                const historyList = document.getElementById('score-history');
+                historyList.innerHTML = ''; 
+
+                if (snapshot.empty) {
+                    historyList.innerHTML = '<li class="text-gray-500">No scores saved yet.</li>';
+                    return;
+                }
+
+                // IMPORTANT: We fetch and sort locally as orderBy() requires indexes we cannot guarantee are set.
+                const scores = [];
+                snapshot.docs.forEach(doc => {
+                    scores.push({...doc.data(), id: doc.id});
+                });
+                // Sort by timestamp descending
+                scores.sort((a, b) => (b.timestamp?.toMillis() || 0) - (a.timestamp?.toMillis() || 0));
+
+
+                scores.forEach(score => {
+                    const date = score.timestamp ? score.timestamp.toDate().toLocaleDateString() : 'N/A';
+                    const time = score.timestamp ? score.timestamp.toDate().toLocaleTimeString() : '';
+
+                    const listItem = document.createElement('li');
+                    listItem.className = 'p-2 bg-white rounded-md border-l-4 border-lime-500 shadow-sm flex justify-between';
+                    listItem.innerHTML = `
+                        <div>
+                            <span class="font-bold">${score.score} / ${score.totalQuestions}</span>
+                        </div>
+                        <div class="text-xs text-gray-500">
+                            ${date} ${time}
+                        </div>
+                    `;
+                    historyList.appendChild(listItem);
+                });
+            }, (error) => {
+                console.error("Error subscribing to scores:", error);
+                showMessage("Could not load score history.", 'error');
+            });
+        }
+
+        window.saveQuizScore = async (score, totalQuestions) => {
+            if (!userId || !scoresCollectionRef) {
+                showMessage("Cannot save score: Authentication not complete.", 'error');
+                return;
+            }
+
+            const newScoreRef = doc(scoresCollectionRef);
+            
+            try {
+                await setDoc(newScoreRef, {
+                    score: score,
+                    totalQuestions: totalQuestions,
+                    timestamp: serverTimestamp()
+                });
+                console.log("Score saved successfully!");
+                showMessage(`Score of ${score}/${totalQuestions} saved!`, 'success');
+            } catch (e) {
+                console.error("Error adding document: ", e);
+                showMessage("Error saving score to database.", 'error');
+            }
+        };
+
+        // Expose Firebase functions to the global scope for the main script
+        window.db = db;
+        window.auth = auth;
+        window.crypto = crypto; 
+        window.showMessage = showMessage;
+    </script>
+
+
+    <!-- --- MAIN APPLICATION LOGIC (Flashcards, Quiz, AI Chat) --- -->
+    <script>
+        // --- Data Set (Country: Capital) ---
+        const FLASHCARD_DATA = [
+            { front: "France", back: "Paris" },
+            { front: "Japan", back: "Tokyo" },
+            { front: "Brazil", back: "Brasília" },
+            { front: "Canada", back: "Ottawa" },
+            { front: "Australia", back: "Canberra" },
+            { front: "Germany", back: "Berlin" },
+            { front: "South Korea", back: "Seoul" },
+            { front: "Egypt", back: "Cairo" },
+            { front: "India", back: "New Delhi" },
+            { front: "Mexico", back: "Mexico City" },
+            { front: "Spain", back: "Madrid" },
+            { front: "China", back: "Beijing" },
+            // ADDED MORE CARDS BELOW
+            { front: "Russia", back: "Moscow" },
+            { front: "Italy", back: "Rome" },
+            { front: "Turkey", back: "Ankara" },
+            { front: "Argentina", back: "Buenos Aires" },
+            { front: "Nigeria", back: "Abuja" },
+            { front: "South Africa", back: "Pretoria" },
+            { front: "Thailand", back: "Bangkok" },
+            { front: "Vietnam", back: "Hanoi" },
+            { front: "Greece", back: "Athens" },
+            { front: "Portugal", back: "Lisbon" },
+            { front: "Sweden", back: "Stockholm" },
+            { front: "Ireland", back: "Dublin" },
+            { front: "New Zealand", back: "Wellington" },
+            { front: "Kenya", back: "Nairobi" },
+        ];
+
+        // --- Global State ---
+        let currentView = 'flashcards';
+        let currentCardIndex = 0;
+        let quizState = {
+            questions: [],
+            currentQuestionIndex: 0,
+            score: 0,
+            isAnswered: false,
+            quizLength: 10 // Max length
+        };
+        let chatHistory = [];
+        let isAITyping = false;
+
+        // --- DOM Elements ---
+        const views = {
+            flashcards: document.getElementById('view-flashcards'),
+            quiz: document.getElementById('view-quiz'),
+            chat: document.getElementById('view-chat')
+        };
+        const tabButtons = document.querySelectorAll('.tab-button');
+
+        // Flashcard elements
+        const cardElement = document.getElementById('card');
+        const cardFrontText = document.getElementById('card-front-text');
+        const cardBackText = document.getElementById('card-back-text');
+        const cardIndexDisplay = document.getElementById('card-index');
+        const prevBtn = document.getElementById('prev-btn');
+        const nextBtn = document.getElementById('next-btn');
+        
+        // Quiz elements
+        const quizOptionsContainer = document.getElementById('quiz-options');
+        const nextQuizBtn = document.getElementById('next-quiz-btn');
+
+        // Chat elements
+        const chatLog = document.getElementById('chat-log');
+        const chatForm = document.getElementById('chat-form');
+        const chatInput = document.getElementById('chat-input');
+        const chatStatus = document.getElementById('chat-status');
+        const sendBtn = document.getElementById('send-btn');
+
+        // --- Utility Functions ---
+
+        /** Switches the active view and updates tab styles */
+        function switchView(viewName) {
+            currentView = viewName;
+            
+            // Hide all views, then show the selected one
+            Object.values(views).forEach(view => view.classList.add('hidden'));
+            views[viewName].classList.remove('hidden');
+
+            tabButtons.forEach(btn => {
+                const isActive = btn.dataset.view === viewName;
+                btn.classList.toggle('text-lime-600', isActive);
+                btn.classList.toggle('font-bold', isActive);
+                btn.classList.toggle('text-gray-500', !isActive);
+            });
+
+            if (viewName === 'quiz' && quizState.questions.length === 0) {
+                startQuiz();
+            }
+            if (viewName === 'chat') {
+                // Ensure chat scrolls to bottom when opened
+                setTimeout(() => chatLog.scrollTop = chatLog.scrollHeight, 100);
+            }
+        }
+
+        /** Shuffles an array using the Fisher-Yates algorithm */
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // -----------------------------------------------------------------
+        // --- I. FLASHCARD LOGIC ---
+        // -----------------------------------------------------------------
+
+        /** Renders the current flashcard content */
+        function renderCard() {
+            const card = FLASHCARD_DATA[currentCardIndex];
+            cardFrontText.textContent = card.front;
+            cardBackText.textContent = card.back;
+            cardIndexDisplay.textContent = `${currentCardIndex + 1} / ${FLASHCARD_DATA.length}`;
+            cardElement.classList.remove('flipped'); // Ensure card is not flipped
+        }
+
+        /** Flips the flashcard */
+        function flipCard() {
+            cardElement.classList.toggle('flipped');
+        }
+
+        /** Moves to the next card, wrapping around */
+        function nextCard() {
+            currentCardIndex = (currentCardIndex + 1) % FLASHCARD_DATA.length;
+            renderCard();
+        }
+
+        /** Moves to the previous card, wrapping around */
+        function prevCard() {
+            currentCardIndex = (currentCardIndex - 1 + FLASHCARD_DATA.length) % FLASHCARD_DATA.length;
+            renderCard();
+        }
+
+        // -----------------------------------------------------------------
+        // --- II. QUIZ LOGIC (Exposed to global scope via window) ---
+        // -----------------------------------------------------------------
+
+        /** Generates a single multiple-choice question object */
+        function generateQuestion(correctCard) {
+            // Get all other cards for incorrect answers
+            const allCards = FLASHCARD_DATA.filter(c => c.back !== correctCard.back);
+            shuffleArray(allCards);
+
+            // Select 3 random incorrect answers
+            const incorrectOptions = allCards.slice(0, 3).map(c => c.back);
+            const options = shuffleArray([...incorrectOptions, correctCard.back]);
+
+            return {
+                country: correctCard.front,
+                correctAnswer: correctCard.back,
+                options: options
+            };
+        }
+
+        /** Initializes the quiz state - shuffles data to create new quiz */
+        window.startQuiz = function() {
+            // Ensure we only try to pull up to quizLength questions if enough cards exist
+            const quizLength = Math.min(quizState.quizLength, FLASHCARD_DATA.length);
+            
+            shuffleArray(FLASHCARD_DATA);
+            const cardsForQuiz = FLASHCARD_DATA.slice(0, quizLength); 
+            
+            quizState.questions = cardsForQuiz.map(generateQuestion);
+            quizState.currentQuestionIndex = 0;
+            quizState.score = 0;
+            quizState.isAnswered = false;
+            quizState.quizLength = quizLength; // Update length just in case the dataset is smaller
+
+            document.getElementById('quiz-question-container').classList.remove('hidden');
+            document.getElementById('quiz-result-container').classList.add('hidden');
+            nextQuizBtn.classList.add('hidden');
+
+            renderQuizQuestion();
+        }
+
+        /** Renders the current quiz question to the DOM */
+        function renderQuizQuestion() {
+            const currentQ = quizState.questions[quizState.currentQuestionIndex];
+            
+            document.getElementById('quiz-progress').textContent = `${quizState.currentQuestionIndex + 1} / ${quizState.quizLength}`;
+            document.getElementById('quiz-score').textContent = quizState.score;
+            document.getElementById('quiz-question').textContent = `What is the capital of ${currentQ.country}?`;
+            quizOptionsContainer.innerHTML = '';
+            
+            quizState.isAnswered = false;
+            nextQuizBtn.classList.add('hidden');
+
+            currentQ.options.forEach(option => {
+                const button = document.createElement('button');
+                button.textContent = option;
+                button.className = 'quiz-option w-full py-3 px-4 bg-white text-gray-800 border-2 border-gray-200 rounded-lg text-lg font-medium text-left hover:bg-lime-100 transition duration-150 shadow-sm';
+                button.onclick = () => checkAnswer(button, option, currentQ.correctAnswer);
+                quizOptionsContainer.appendChild(button);
+            });
+        }
+
+        /** Handles answer checking and visual feedback */
+        function checkAnswer(selectedButton, selectedAnswer, correctAnswer) {
+            if (quizState.isAnswered) return;
+
+            quizState.isAnswered = true;
+            nextQuizBtn.classList.remove('hidden');
+
+            document.querySelectorAll('.quiz-option').forEach(btn => {
+                btn.onclick = null; // Disable all buttons
+                if (btn.textContent === correctAnswer) {
+                    btn.classList.remove('bg-white', 'border-gray-200', 'hover:bg-lime-100');
+                    btn.classList.add('bg-lime-500', 'text-white', 'border-lime-700');
+                } else {
+                    btn.classList.add('opacity-50');
+                }
+            });
+
+            if (selectedAnswer === correctAnswer) {
+                quizState.score++;
+                document.getElementById('quiz-score').textContent = quizState.score;
+                selectedButton.classList.add('ring-4', 'ring-lime-400');
+                window.showMessage('Correct! Great job.', 'success');
+            } else {
+                selectedButton.classList.remove('bg-white', 'text-gray-800', 'border-gray-200');
+                selectedButton.classList.add('bg-red-500', 'text-white', 'border-red-700', 'ring-4', 'ring-red-400', 'opacity-100');
+                window.showMessage(`Incorrect. The capital is ${correctAnswer}.`, 'error');
+            }
+        }
+
+        /** Moves to the next question or finishes the quiz */
+        window.nextQuizQuestion = function() {
+            quizState.currentQuestionIndex++;
+            if (quizState.currentQuestionIndex < quizState.quizLength) {
+                renderQuizQuestion();
+            } else {
+                finishQuiz();
+            }
+        }
+
+        /** Displays the final quiz results */
+        function finishQuiz() {
+            document.getElementById('quiz-question-container').classList.add('hidden');
+            document.getElementById('quiz-result-container').classList.remove('hidden');
+
+            const finalScoreElement = document.getElementById('final-score');
+            finalScoreElement.textContent = `${quizState.score} / ${quizState.quizLength}`;
+            
+            if (window.saveQuizScore) {
+                window.saveQuizScore(quizState.score, quizState.quizLength);
+            }
+        }
+
+        // -----------------------------------------------------------------
+        // --- III. AI CHAT LOGIC ---
+        // -----------------------------------------------------------------
+
+        /** Adds a message to the chat log */
+        function appendMessage(text, sender) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `chat-message ${sender}-message shadow-sm`;
+            messageDiv.textContent = text;
+            chatLog.appendChild(messageDiv);
+            // Scroll to the latest message
+            chatLog.scrollTop = chatLog.scrollHeight;
+        }
+
+        /** Handles the submission of the chat form */
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const messageText = chatInput.value.trim();
+            if (!messageText || isAITyping) return;
+
+            // 1. Display user message
+            appendMessage(messageText, 'user');
+            chatHistory.push({ role: "user", parts: [{ text: messageText }] });
+            chatInput.value = ''; // Clear input
+            chatInput.disabled = true;
+            sendBtn.disabled = true;
+            isAITyping = true;
+            chatStatus.classList.remove('hidden');
+
+            // 2. Call the Gemini API (with exponential backoff)
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const maxRetries = 3;
+            let responseText = "Sorry, I encountered an error. Please try again.";
+
+            const systemPrompt = "You are a friendly and helpful multilingual tutor for a flashcard and quiz app. Respond concisely and accurately. IMPORTANT: You must respond to the user in the language they write in, including supporting languages like Kurdish (Sorani or Kurmanji), if requested.";
+            
+            const payload = {
+                contents: chatHistory,
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+            };
+
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        if (response.status === 429 && i < maxRetries - 1) {
+                            // Exponential backoff
+                            const delay = Math.pow(2, i) * 1000;
+                            await new Promise(resolve => setTimeout(resolve, delay));
+                            continue; // Retry
+                        }
+                        throw new Error(`API returned status ${response.status}`);
+                    }
+
+                    const result = await response.json();
+                    const candidate = result.candidates?.[0];
+                    if (candidate && candidate.content?.parts?.[0]?.text) {
+                        responseText = candidate.content.parts[0].text;
+                        break; // Success
+                    } else {
+                        throw new Error("Invalid response structure from API.");
+                    }
+
+                } catch (error) {
+                    console.error("Gemini API call failed:", error);
+                }
+            }
+
+            // 3. Display AI response and update state
+            appendMessage(responseText, 'ai');
+            chatHistory.push({ role: "model", parts: [{ text: responseText }] });
+
+            chatInput.disabled = false;
+            sendBtn.disabled = false;
+            isAITyping = false;
+            chatStatus.classList.add('hidden');
+            chatInput.focus();
+        });
+
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // 1. Setup Tab switching
+            tabButtons.forEach(button => {
+                button.addEventListener('click', () => switchView(button.dataset.view));
+            });
+
+            // 2. Flashcard Listeners
+            cardElement.addEventListener('click', flipCard);
+            prevBtn.addEventListener('click', prevCard);
+            nextBtn.addEventListener('click', nextCard);
+
+            // 3. Initial state render
+            renderCard();
+            switchView('flashcards');
+        });
+    </script>
+</body>
+</html>
+
+
